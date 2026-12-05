@@ -1,0 +1,89 @@
+generator client { provider = "prisma-client-js" }
+datasource db { provider = "postgresql"; url = env("DATABASE_URL") }
+
+enum PaymentStatus { PENDING PAID FAILED }
+enum CandidateStatus { APPLIED ALLOCATED }
+model Candidate {
+  id String @id @default(uuid())
+  name String
+  email String @unique
+  dob DateTime
+  districtPreferences String[]
+  applicationTime DateTime
+  accessibilityNeeds Json?
+  status CandidateStatus @default(APPLIED)
+  payment Payment?
+  seat Allocation?
+  createdAt DateTime @default(now())
+}
+model Payment {
+  id String @id @default(uuid())
+  candidateId String @unique
+  candidate Candidate @relation(fields:[candidateId], references:[id])
+  gatewayTransactionId String @unique
+  amount Int
+  status PaymentStatus @default(PENDING)
+  createdAt DateTime @default(now())
+}
+model Centre {
+  id String @id @default(uuid())
+  code String @unique
+  district String
+  capacity Int
+  groundFloorSeats Int @default(0)
+  shift String
+  allocations Allocation[]
+}
+model Allocation {
+  id String @id @default(uuid())
+  candidateId String @unique
+  candidate Candidate @relation(fields:[candidateId], references:[id])
+  centreId String
+  centre Centre @relation(fields:[centreId], references:[id])
+  seatNumber Int
+  createdAt DateTime @default(now())
+  @@unique([centreId, seatNumber])
+}
+model ScanBatch {
+  id String @id @default(uuid())
+  hubId String
+  batchId String
+  createdAt DateTime @default(now())
+  @@unique([hubId, batchId])
+  items ScanItem[]
+}
+model ScanItem {
+  id String @id @default(uuid())
+  batchId String
+  batch ScanBatch @relation(fields:[batchId], references:[id])
+  candidateId String
+  objectKey String
+  status String @default("RECEIVED")
+  @@unique([candidateId, objectKey])
+}
+model AnswerKey {
+  id String @id @default(uuid())
+  version Int
+  shift String
+  answers Json
+  droppedQuestions String[]
+  createdAt DateTime @default(now())
+  @@unique([version, shift])
+}
+model Score {
+  id String @id @default(uuid())
+  candidateId String
+  shift String
+  keyVersion Int
+  rawMarks Float
+  wrongCount Int
+  createdAt DateTime @default(now())
+  @@unique([candidateId, shift, keyVersion])
+}
+model OutboxEvent {
+  id String @id @default(uuid())
+  type String
+  payload Json
+  publishedAt DateTime?
+  createdAt DateTime @default(now())
+}
